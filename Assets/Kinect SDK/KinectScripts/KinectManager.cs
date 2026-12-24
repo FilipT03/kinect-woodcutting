@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.IO;
 using System.Text;
+using UnityEngine.UI;
 
 
 public class KinectManager : MonoBehaviour
@@ -84,7 +85,7 @@ public class KinectManager : MonoBehaviour
 	public List<MonoBehaviour> GestureListeners;
 	
 	// GUI Text to show messages.
-	public UnityEngine.UI.Text CalibrationText;
+	public Text CalibrationText;
 	
 	// GUI Texture to display the hand cursor for Player1
 	public GameObject HandCursor1;
@@ -96,15 +97,15 @@ public class KinectManager : MonoBehaviour
 	public bool ControlMouseCursor = false;
 
 	// GUI Text to show gesture debug message.
-	public UnityEngine.UI.Text GesturesDebugText;
+	public Text GesturesDebugText;
 	
 
 	// Bool to keep track of whether Kinect has been initialized
 	private bool KinectInitialized = false; 
 	
 	// Bools to keep track of who is currently calibrated.
-	private bool Player1Calibrated = false;
-	private bool Player2Calibrated = false;
+	public bool Player1Calibrated = false;
+	public bool Player2Calibrated = false;
 	
 	private bool AllPlayersCalibrated = false;
 	
@@ -1185,24 +1186,24 @@ public class KinectManager : MonoBehaviour
 								if(HandCursor1 != null)
 								{
 									Vector3 vCursorPos = gestureData.screenPos;
-									
-									//if(HandCursor1.guiTexture == null)
-									//{
-									//	float zDist = HandCursor1.transform.position.z - Camera.main.transform.position.z;
-									//	vCursorPos.z = zDist;
+
+									if (HandCursor1.GetComponent<SpriteRenderer>() == null) 
+									{
+										float zDist = HandCursor1.transform.position.z - Camera.main.transform.position.z;
+										vCursorPos.z = zDist;
 										
-									//	vCursorPos = Camera.main.ViewportToWorldPoint(vCursorPos);
-									//}
+										vCursorPos = Camera.main.ViewportToWorldPoint(vCursorPos);
+									}
 
 									HandCursor1.transform.position = Vector3.Lerp(HandCursor1.transform.position, vCursorPos, 3 * Time.deltaTime);
 								}
 								
-								//if(ControlMouseCursor)
-								//{
-								//	Vector3 vCursorPos = HandCursor1.guiTexture != null ? HandCursor1.transform.position :
-								//		Camera.main.WorldToViewportPoint(HandCursor1.transform.position);
-								//	MouseControl.MouseMove(vCursorPos, CalibrationText);
-								//}
+								if(ControlMouseCursor)
+								{
+									Vector3 vCursorPos = HandCursor1.GetComponent<SpriteRenderer>() != null ? HandCursor1.transform.position :
+										Camera.main.WorldToViewportPoint(HandCursor1.transform.position);
+									MouseControl.MouseMove(vCursorPos, CalibrationText);
+								}
 							}
 						}
 			
@@ -1271,23 +1272,23 @@ public class KinectManager : MonoBehaviour
 								{
 									Vector3 vCursorPos = gestureData.screenPos;
 									
-									//if(HandCursor2.guiTexture == null)
-									//{
-									//	float zDist = HandCursor2.transform.position.z - Camera.main.transform.position.z;
-									//	vCursorPos.z = zDist;
+									if(HandCursor2.GetComponent<SpriteRenderer>().sprite == null)
+									{
+										float zDist = HandCursor2.transform.position.z - Camera.main.transform.position.z;
+										vCursorPos.z = zDist;
 										
-									//	vCursorPos = Camera.main.ViewportToWorldPoint(vCursorPos);
-									//}
+										vCursorPos = Camera.main.ViewportToWorldPoint(vCursorPos);
+									}
 									
 									HandCursor2.transform.position = Vector3.Lerp(HandCursor2.transform.position, vCursorPos, 3 * Time.deltaTime);
 								}
 								
-								//if(ControlMouseCursor)
-								//{
-								//	Vector3 vCursorPos = HandCursor2.guiTexture != null ? HandCursor2.transform.position :
-								//		Camera.main.WorldToViewportPoint(HandCursor2.transform.position);
-								//	MouseControl.MouseMove(vCursorPos, CalibrationText);
-								//}
+								if(ControlMouseCursor)
+								{
+									Vector3 vCursorPos = HandCursor2.GetComponent<SpriteRenderer>().sprite != null ? HandCursor2.transform.position :
+										Camera.main.WorldToViewportPoint(HandCursor2.transform.position);
+									MouseControl.MouseMove(vCursorPos, CalibrationText);
+								}
 							}
 						}
 						
@@ -1609,7 +1610,7 @@ public class KinectManager : MonoBehaviour
     }
 	
 	// Remove a lost UserId
-	void RemoveUser(uint UserId)
+	public void RemoveUser(uint UserId)
 	{
 		// If we lose player 1...
 		if(UserId == Player1ID)
