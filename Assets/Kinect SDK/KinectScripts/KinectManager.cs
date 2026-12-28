@@ -5,8 +5,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.IO;
-using System.Text;
 using UnityEngine.UI;
+using TMPro;
 
 
 public class KinectManager : MonoBehaviour
@@ -85,7 +85,7 @@ public class KinectManager : MonoBehaviour
 	public List<MonoBehaviour> GestureListeners;
 	
 	// GUI Text to show messages.
-	public Text CalibrationText;
+	public TMP_Text CalibrationText;
 	
 	// GUI Texture to display the hand cursor for Player1
 	public GameObject HandCursor1;
@@ -97,7 +97,7 @@ public class KinectManager : MonoBehaviour
 	public bool ControlMouseCursor = false;
 
 	// GUI Text to show gesture debug message.
-	public Text GesturesDebugText;
+	public TMP_Text GesturesDebugText;
 	
 
 	// Bool to keep track of whether Kinect has been initialized
@@ -179,16 +179,17 @@ public class KinectManager : MonoBehaviour
 	
     // Timer for controlling Filter Lerp blends.
     private float lastNuiTime;
+    public float LastSkeletonTime => lastNuiTime;
 
-	// Filters
-	private TrackingStateFilter[] trackingStateFilter;
+    // Filters
+    private TrackingStateFilter[] trackingStateFilter;
 	private BoneOrientationsFilter[] boneOrientationFilter;
 	private ClippedLegsFilter[] clippedLegsFilter;
 	private BoneOrientationsConstraint boneConstraintsFilter;
 	private SelfIntersectionConstraint selfIntersectionConstraint;
-	
-	
-	// returns the single KinectManager instance
+
+
+    // returns the single KinectManager instance
     public static KinectManager Instance
     {
         get
@@ -196,9 +197,13 @@ public class KinectManager : MonoBehaviour
             return instance;
         }
     }
-	
-	// checks if Kinect is initialized and ready to use. If not, there was an error during Kinect-sensor initialization
-	public static bool IsKinectInitialized()
+
+    public bool IsJointInferred(int joint) =>
+		skeletonFrame.SkeletonData[player1Index].eSkeletonPositionTrackingState[joint]
+			== KinectWrapper.NuiSkeletonPositionTrackingState.Inferred;
+
+    // checks if Kinect is initialized and ready to use. If not, there was an error during Kinect-sensor initialization
+    public static bool IsKinectInitialized()
 	{
 		return instance != null ? instance.KinectInitialized : false;
 	}
@@ -1302,11 +1307,6 @@ public class KinectManager : MonoBehaviour
 			}
 		}
 		
-		// Kill the program with ESC.
-		if(Input.GetKeyDown(KeyCode.Escape))
-		{
-			Application.Quit();
-		}
 	}
 	
 	// Make sure to kill the Kinect on quitting.
