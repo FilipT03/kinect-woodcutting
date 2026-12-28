@@ -16,10 +16,14 @@ public static class TreeMeshBuilder
         }
     }
 
-    public static Mesh BuildMesh(FiberData fiberData, BarkUVParameters barkUVParameters, float cutWidth)
+    public enum TreePart 
+    { 
+        Whole, Stump, Log 
+    }
+
+    public static void BuildMesh(Mesh mesh, FiberData fiberData, BarkUVParameters barkUVParameters, float cutWidth, TreePart treePart)
     {
-        Mesh mesh = new();
-        mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.Clear();
         List<Vector3> vertices = new();
         List<Vector3> normals = new();
         List<int> trisCaps = new(), trisBark = new(), trisInnerWood = new(), trisCutMarks = new();
@@ -27,10 +31,10 @@ public static class TreeMeshBuilder
 
         CalculateSeams(fiberData);
 
-        BuildCaps(fiberData, vertices, trisCaps, normals, uvs);
-        BuildSides(fiberData, vertices, trisBark, normals, uvs, barkUVParameters);
-        BuildInside(fiberData, vertices, trisInnerWood, normals, uvs);
-        BuildCutMarks(fiberData, vertices, trisCutMarks, normals, uvs, cutWidth);
+        BuildCaps(fiberData, vertices, trisCaps, normals, uvs, treePart);
+        BuildSides(fiberData, vertices, trisBark, normals, uvs, treePart, barkUVParameters);
+        BuildInside(fiberData, vertices, trisInnerWood, normals, uvs, treePart);
+        BuildCutMarks(fiberData, vertices, trisCutMarks, normals, uvs, treePart, cutWidth);
 
         mesh.SetVertices(vertices);
         mesh.SetNormals(normals);
@@ -42,15 +46,12 @@ public static class TreeMeshBuilder
         mesh.SetTriangles(trisInnerWood, 2);
         mesh.SetTriangles(trisCutMarks, 3);
         
-
         mesh.RecalculateBounds();
         mesh.RecalculateTangents();
-
-        return mesh;
     }
 
     // Returns the next vertex index
-    private static int BuildCaps(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs)
+    private static int BuildCaps(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, TreePart treePart)
     {
         int v = vertices.Count;
         float[] heights = { -fiberData.height / 2, fiberData.height / 2 };
@@ -71,6 +72,11 @@ public static class TreeMeshBuilder
 
         for (int h = 0; h < heights.Length; h++)
         {
+            if (!ShouldBeIncluded(treePart, h == 1))
+            {
+                v += fiberData.rings * fiberData.sectors + 1;
+                continue;
+            }
             for (int ring = 0; ring < fiberData.rings - 1; ring++)
             {
                 for (int sector = 0; sector < fiberData.sectors; sector++)
@@ -110,7 +116,7 @@ public static class TreeMeshBuilder
     }
 
     // Returns the next vertex index
-    private static int BuildSides(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, BarkUVParameters barkUVParameters)
+    private static int BuildSides(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, TreePart treePart, BarkUVParameters barkUVParameters)
     {
         float circumference = 2f * Mathf.PI * fiberData.radius;
         int numberOfRepeats = Mathf.Max(1, Mathf.RoundToInt(circumference / barkUVParameters.barkTileSize));
@@ -125,7 +131,7 @@ public static class TreeMeshBuilder
 
         int v = vertices.Count;
         float[] heights = { -fiberData.height / 2, fiberData.height / 2 };
-        // Add the outer rings
+        // Outer rings
         for (int h = 0; h < heights.Length; h++)
         {
             float height = heights[h];
@@ -179,11 +185,17 @@ public static class TreeMeshBuilder
                 normals.Add(BarkNormal(left ? fiber0 : fiber1));
             }
             // Bottom quad
-            AddTriangle(triangles, v + 1, v1, v0);
-            AddTriangle(triangles, v + 0, v + 1, v0);
+            if (ShouldBeIncluded(treePart, false))
+            {
+                AddTriangle(triangles, v + 1, v1, v0);
+                AddTriangle(triangles, v + 0, v + 1, v0);
+            }
             // Top quad
-            AddTriangle(triangles, v2, v + 3, v + 2);
-            AddTriangle(triangles, v3, v2, v + 2);
+            if (ShouldBeIncluded(treePart, true))
+            {
+                AddTriangle(triangles, v2, v + 3, v + 2);
+                AddTriangle(triangles, v3, v2, v + 2);
+            }
             v += 4;
         }
 
@@ -193,19 +205,16 @@ public static class TreeMeshBuilder
     private static Vector3 BarkNormal(FiberData.Fiber f) => new Vector3(f.X, 0f, f.Z).normalized;
 
     // Returns the next vertex index
-    private static int BuildInside(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs)
+    private static int BuildInside(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, TreePart treePart)
     {
         Vector3 CalculateNormal(Vector3[] points, int index0, int index1, int index2, bool reverse)
         {
-            Vector3 v0 = points[index0];
-            Vector3 v1 = points[index1];
-            Vector3 v2 = points[index2];
-            return Vector3.Cross(v1 - v0, v2 - v0).normalized * (reverse ? -1f : 1f);
+            return TriangleNormal(points[index0], points[index1], points[index2]) * (reverse ? -1f : 1f);
         }
         void AddTriangleFull(Vector3 v0, Vector3 v1, Vector3 v2, FiberData.Fiber f0, FiberData.Fiber f1, FiberData.Fiber f2)
         {
             int startIndex = vertices.Count;
-            Vector3 normal = Vector3.Cross(v1 - v0, v2 - v0).normalized;
+            Vector3 normal = TriangleNormal(v0, v1, v2);
             vertices.Add(v0);
             vertices.Add(v1);
             vertices.Add(v2);
@@ -293,6 +302,8 @@ public static class TreeMeshBuilder
 
                 for (int side = 0; side < 2; side++)
                 {
+                    if (!ShouldBeIncluded(treePart, side == 1))
+                        continue;
                     if (openCorners == 1)
                     {
                         int i = openCornerIndex;
@@ -334,11 +345,39 @@ public static class TreeMeshBuilder
                 }
             }
         }
+        corners = new FiberData.Fiber[3];
+        for (int sector = 0; sector < fiberData.sectors; sector++)
+        {
+            int nextSector = sector + 1;
+            int s = sector % fiberData.sectors;
+            int nextS = nextSector % fiberData.sectors;
+
+            corners[0] = fiberData.centerFiber;
+            corners[1] = fiberData.fibers[0, s];
+            corners[2] = fiberData.fibers[0, nextS];
+
+            if (!corners[0].IsOpen() && !corners[1].IsOpen() && !corners[2].IsOpen())
+                continue;
+
+            cuts[0] = new Vector3[3];
+            for (int i = 0; i < 3; i++)
+                cuts[0][i] = GetPosition(fiberData, corners[i], corners[i].LowOrSeam());
+
+            cuts[1] = new Vector3[3];
+            for (int i = 0; i < 3; i++)
+                cuts[1][i] = GetPosition(fiberData, corners[i], corners[i].HighOrSeam());
+
+
+            if (ShouldBeIncluded(treePart, false))
+                AddTriangleFullIndices(corners, cuts[0], 0, 1, 2, true);
+            if (ShouldBeIncluded(treePart, true))
+                AddTriangleFullIndices(corners, cuts[1], 0, 1, 2, false);
+        }
 
         return vertices.Count;
     }
 
-    private static int BuildCutMarks(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, float cutWidth)
+    private static int BuildCutMarks(FiberData fiberData, List<Vector3> vertices, List<int> triangles, List<Vector3> normals, List<Vector2> uvs, TreePart treePart, float cutWidth)
     {
         void AddCutSegment(FiberData.Fiber f0, FiberData.Fiber f1,
                float y0, float y1, float w0, float w1)
@@ -348,10 +387,10 @@ public static class TreeMeshBuilder
             Vector3 p0 = new Vector3(f0.X * r, y0, f0.Z * r);
             Vector3 p1 = new Vector3(f1.X * r, y1, f1.Z * r);
 
-            vertices.Add(p0 + Vector3.down * w0);   // v     bottom left
-            vertices.Add(p1 + Vector3.down * w1);   // v + 1 bottom right
-            vertices.Add(p1 + Vector3.up * w1);     // v + 2 top right
-            vertices.Add(p0 + Vector3.up * w0);     // v + 3 top left
+            vertices.Add(p0 + Vector3.down * w0); // v     bottom left
+            vertices.Add(p1 + Vector3.down * w1); // v + 1 bottom right
+            vertices.Add(p1 + Vector3.up * w1);   // v + 2 top right
+            vertices.Add(p0 + Vector3.up * w0);   // v + 3 top left
 
             normals.Add(BarkNormal(f0)); normals.Add(BarkNormal(f1));
             normals.Add(BarkNormal(f1)); normals.Add(BarkNormal(f0));
@@ -368,18 +407,33 @@ public static class TreeMeshBuilder
             FiberData.Fiber f1 = fiberData.fibers[fiberData.rings - 1, (sector + 1) % fiberData.sectors];
             foreach (FiberData.CutMark cutMark in f0.cutMarks)
             {
+                if (treePart != TreePart.Whole && !ShouldBeIncluded(treePart, cutMark.height > f0.low)) 
+                    continue;
                 int connectedMark = f1.cutMarks.FindIndex(m => m.cutId == cutMark.cutId);
-                if (connectedMark >= 0)
-                    AddCutSegment(f0, f1, cutMark.height, f1.cutMarks[connectedMark].height, cutWidth, cutWidth);
+                if (connectedMark < 0)
+                    continue;
+                float otherHeight = f1.cutMarks[connectedMark].height;
+                // don't connect marks through the hole
+                if (f0.IsOpen() && f1.IsOpen() && (cutMark.height < f0.low) != (otherHeight < f1.low))
+                    continue;
+                AddCutSegment(f0, f1, cutMark.height, f1.cutMarks[connectedMark].height, cutWidth, cutWidth);
             }
         }
         return vertices.Count;
     }
 
 
-
     private static void CalculateSeams(FiberData fiberData)
     {
+        float total = 0f;
+        int openCount = 0;
+        void AddNeighbor(FiberData.Fiber neighbor)
+        {
+            if (!neighbor.IsOpen()) return;
+            total += (neighbor.low + neighbor.high) / 2f;
+            openCount++;
+        }
+
         for (int ring = 0; ring < fiberData.rings; ring++)
         {
             for (int sector = 0; sector < fiberData.sectors; sector++)
@@ -387,31 +441,27 @@ public static class TreeMeshBuilder
                 FiberData.Fiber fiber = fiberData.fibers[ring, sector];
                 if (fiber.IsOpen())
                     continue;
-                int nextSector = (sector + 1) % fiberData.sectors;
-                int prevSector = (sector - 1 + fiberData.sectors) % fiberData.sectors;
-                int nextRing = ring + 1;
-                int prevRing = ring - 1;
-                int openCount = 0;
-                float total = 0;
-                if (fiberData.fibers[ring, nextSector].IsOpen()) {
-                    total += fiberData.fibers[ring, nextSector].low + fiberData.fibers[ring, nextSector].high;
-                    openCount += 2;
-                }
-                if (fiberData.fibers[ring, prevSector].IsOpen()) {
-                    total += fiberData.fibers[ring, prevSector].low + fiberData.fibers[ring, prevSector].high;
-                    openCount += 2;
-                }
-                if (prevRing >= 0 && fiberData.fibers[prevRing, sector].IsOpen()) {
-                    total += fiberData.fibers[prevRing, sector].low + fiberData.fibers[prevRing, sector].high;
-                    openCount += 2;
-                }
-                if (nextRing < fiberData.rings && fiberData.fibers[nextRing, sector].IsOpen()) {
-                    total += fiberData.fibers[nextRing, sector].low + fiberData.fibers[nextRing, sector].high;
-                    openCount += 2;
-                }
+
+                total = 0f;
+                openCount = 0;
+
+                AddNeighbor(fiberData.fibers[ring, (sector + 1) % fiberData.sectors]);
+                AddNeighbor(fiberData.fibers[ring, (sector - 1 + fiberData.sectors) % fiberData.sectors]);
+                AddNeighbor(ring > 0 ? fiberData.fibers[ring - 1, sector] : fiberData.centerFiber);
+                if (ring + 1 < fiberData.rings)
+                    AddNeighbor(fiberData.fibers[ring + 1, sector]);
                 if (openCount > 0)
                     fiber.seam = total / openCount;
             }
+        }
+
+        if (!fiberData.centerFiber.IsOpen())
+        {
+            total = 0f;
+            openCount = 0;
+            for (int sector = 0; sector < fiberData.sectors; sector++)
+                AddNeighbor(fiberData.fibers[0, sector]);
+            if (openCount > 0) fiberData.centerFiber.seam = total / openCount;
         }
     }
 
@@ -440,5 +490,18 @@ public static class TreeMeshBuilder
     private static Vector2 GetInnerUV(FiberData fiberData, FiberData.Fiber fiber)
     {
         return fiber.XZ * 0.5f + Vector2.one * 0.5f;
+    }
+
+    private static Vector3 TriangleNormal(Vector3 a, Vector3 b, Vector3 c)
+    {
+        const float scale = 1000f;
+        return Vector3.Cross((b - a) * scale, (c - a) * scale).normalized;
+    }
+
+    private static bool ShouldBeIncluded(TreePart part, bool upperPart)
+    {
+        if (part == TreePart.Whole)
+            return true;
+        return (part == TreePart.Log) == upperPart;
     }
 }

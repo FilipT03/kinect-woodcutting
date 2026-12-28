@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class MathUtil : MonoBehaviour
+public static class MathUtil
 {
     public struct Triangle
     {
@@ -13,66 +13,21 @@ public class MathUtil : MonoBehaviour
         }
     }
 
-    public static bool LineIntersectsTriangleOD(Vector3 origin, Vector3 direction, Triangle triangle, out Vector3 intersection, out float intersectionValue)
-        => LineIntersectsTriangleOD(origin, direction, triangle.v0, triangle.v1, triangle.v2, out intersection, out intersectionValue);
-
-    public static bool LineIntersectsTriangleSE(
-        Vector3 start,
-        Vector3 end,
-        Vector3 v0,
-        Vector3 v1,
-        Vector3 v2,
-        out Vector3 intersection,
-        out float intersectionValue)
+    public static bool FiberHitsTriangle(float x, float z, Vector3 a, Vector3 b, Vector3 c, out float y, out Vector3 weight)
     {
-        Vector3 direction = end - start;
-        return LineIntersectsTriangleOD(start, direction, v0, v1, v2, out intersection, out intersectionValue);
-    }
+        // 2D variation of Möller–Trumbore algorithm
+        y = 0f;
+        weight = Vector3.zero;
+        float d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+        if (Mathf.Abs(d) < 1e-8f) return false; // projection has no area
+        float wa = ((b.z - c.z) * (x - c.x) + (c.x - b.x) * (z - c.z)) / d;
+        float wb = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / d;
+        float wc = 1f - wa - wb;
+        if (wa < 0f || wb < 0f || wc < 0f) return false; // outside of the triangle
 
-    public static bool LineIntersectsTriangleOD(
-        Vector3 origin,
-        Vector3 direction,
-        Vector3 v0,
-        Vector3 v1,
-        Vector3 v2,
-        out Vector3 intersection,
-        out float intersectionValue)
-    {
-        intersection = Vector3.zero;
-        intersectionValue = 0;
-
-        const float EPSILON = 0.000001f;
-
-        Vector3 edge1 = v1 - v0;
-        Vector3 edge2 = v2 - v0;
-
-        Vector3 h = Vector3.Cross(direction, edge2);
-        float a = Vector3.Dot(edge1, h);
-
-        if (Mathf.Abs(a) < EPSILON)
-            return false;
-
-        float f = 1.0f / a;
-
-        Vector3 s = origin - v0;
-        float u = f * Vector3.Dot(s, h);
-
-        if (u < 0 || u > 1)
-            return false;
-
-        Vector3 q = Vector3.Cross(s, edge1);
-        float v = f * Vector3.Dot(direction, q);
-
-        if (v < 0 || u + v > 1)
-            return false;
-
-        float t = f * Vector3.Dot(edge2, q);
-
-        if (t < 0 || t > 1)
-            return false;
-
-        intersection = origin + direction * t;
-        intersectionValue = t;
+        // y value of the hit
+        y = wa * a.y + wb * b.y + wc * c.y;
+        weight = new Vector3(wa, wb, wc);
 
         return true;
     }
