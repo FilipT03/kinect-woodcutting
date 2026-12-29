@@ -13,7 +13,6 @@ public class KinectAxeInput : AxeInput
     [Header("References")]
     [SerializeField] private Transform player;
     [SerializeField] private Transform trunk;
-    [SerializeField] private bool rightHanded = true;
 
     [Header("Noise filter")]
     [SerializeField, Tunable(0.1f, 0.1f)] private float minCutoff = 1.5f;
@@ -89,6 +88,10 @@ public class KinectAxeInput : AxeInput
         PoseTime = lastFrameTime;
     }
 
+    public void SetTrunk(Trunk trunk)
+    {
+        this.trunk = trunk.transform;
+    }
 
     private bool IsSettling()
     {

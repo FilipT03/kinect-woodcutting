@@ -17,7 +17,6 @@ public class MouseAxeInput : AxeInput
     {
         currentAngle = readyAngle;
         targetAngle = readyAngle;
-        Cursor.lockState = CursorLockMode.Locked;
     }
 
     private void Update()
@@ -33,7 +32,7 @@ public class MouseAxeInput : AxeInput
 
     private void Swing()
     {
-        float change = Input.GetAxis("Mouse X") * swingSensitivity;
+        float change = Input.GetAxis("Mouse X") * swingSensitivity * (rightHanded ? 1f : -1f);
         targetAngle = Mathf.Clamp(targetAngle + change, -40f, 130f);
     }
 
@@ -49,11 +48,12 @@ public class MouseAxeInput : AxeInput
 
     private void UpdatePose()
     {
+        float mirror = rightHanded ? 1f : -1f;
         Quaternion swing = pivot.rotation
-                         * Quaternion.AngleAxis(tilt, Vector3.forward)
-                         * Quaternion.AngleAxis(currentAngle, Vector3.up);
+                         * Quaternion.AngleAxis(tilt * mirror, Vector3.forward)
+                         * Quaternion.AngleAxis(currentAngle * mirror, Vector3.up);
         Vector3 handleDirection = swing * Vector3.forward;
-        Vector3 bladeDirection = swing * Vector3.left;
+        Vector3 bladeDirection = swing * Vector3.left * mirror;
 
         CurrentPose = new Pose(pivot.position + handleDirection * armLength,
                                Quaternion.LookRotation(bladeDirection, handleDirection));

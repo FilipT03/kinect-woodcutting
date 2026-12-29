@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using TemplateScripts;
+
 
 #if UNITY_EDITOR
 using UnityEditor;
@@ -21,8 +23,6 @@ public class Trunk : MonoBehaviour
     
 
     [Header("References")]
-    [Tooltip("Single plain mesh used for checking hits with the tree fibers.")]
-    [SerializeField] private GameObject axeHitArea;
     [SerializeField] private MeshFilter trunkMeshFilter;
     [SerializeField] private MeshRenderer trunkMeshRenderer;
     [SerializeField] private Material caps, bark, innerWood, cutMarks;
@@ -33,6 +33,7 @@ public class Trunk : MonoBehaviour
 
     public float Radius => radius;
 
+    private GameObject axeHitArea;
     private FiberData fiberData;
     private Mesh trunkMesh;
     private int[] axeTriangles;
@@ -60,11 +61,6 @@ public class Trunk : MonoBehaviour
         if (moveUpByHeight)
             transform.position += Vector3.up * height / 2f;
 
-        Mesh hitAreaMesh = axeHitArea.GetComponent<MeshFilter>().sharedMesh;
-        localAxeVertices = hitAreaMesh.vertices;
-        trunkAxeVertices = new Vector3[localAxeVertices.Length];
-        axeTriangles = hitAreaMesh.triangles;
-
         trunkMesh = new Mesh();
         trunkMesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
         trunkMesh.name = "TrunkMesh";
@@ -73,6 +69,16 @@ public class Trunk : MonoBehaviour
         BuildTrunkMesh();
 
     }
+    
+    public void SetAxe(GameObject hitArea)
+    {
+        axeHitArea = hitArea;
+        Mesh mesh = hitArea.GetComponent<MeshFilter>().sharedMesh;
+        localAxeVertices = mesh.vertices;
+        trunkAxeVertices = new Vector3[localAxeVertices.Length];
+        axeTriangles = mesh.triangles;
+    }
+
 
     public void BuildTrunkMesh()
     {
@@ -281,6 +287,7 @@ public class Trunk : MonoBehaviour
     private void OnDrawGizmos()
     {
         if (!Application.isPlaying) return;
+        if (axeHitArea == null) return;
         Gizmos.color = Color.white;
         TransformAxeAreaVertices(axeHitArea.transform);
         for (int ring = 0; ring < rings; ring++)

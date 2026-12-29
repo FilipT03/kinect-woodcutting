@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -31,6 +32,7 @@ public class PlayerPositioner : MonoBehaviour
     [SerializeField] private Transform detailCamerasPivot;
     [SerializeField] private float detailSmoothTime = 0.5f;
     [SerializeField] private float detailDeadZone = 0.04f;
+    [SerializeField] private float detailStartRadius = 0.1f;
     
     private Vector3 cutSide;
     private float detailTarget, detailVelocity;
@@ -39,8 +41,17 @@ public class PlayerPositioner : MonoBehaviour
     private bool orbiting;
     private Vector3 cutForward;
     private Quaternion detailStartRotation;
+    private Vector3[] startCameraPositions;
+    private Camera[] detailCameras;
 
-    private void Awake() => detailStartRotation = detailCamerasPivot.rotation;
+    private void Awake()
+    {
+        detailStartRotation = detailCamerasPivot.rotation;
+        detailCameras = detailCamerasPivot.GetComponentsInChildren<Camera>();
+        startCameraPositions = new Vector3[detailCameras.Length];
+        for (int i = 0; i < detailCameras.Length; i++)
+            startCameraPositions[i] = detailCameras[i].transform.localPosition;
+    }
 
     private void Start()
     {
@@ -68,6 +79,17 @@ public class PlayerPositioner : MonoBehaviour
         Vector3 position = detailCamerasPivot.position;
         position.y = Mathf.SmoothDamp(position.y, detailTarget, ref detailVelocity, detailSmoothTime);
         detailCamerasPivot.position = position;
+    }
+
+    public void SetTrunk(Trunk trunk)
+    {
+        this.trunk = trunk;
+    }
+
+    public void SetRightHanded(bool value) 
+    { 
+        rightHanded = value; 
+        Place(); 
     }
 
     public void Place()
@@ -124,7 +146,10 @@ public class PlayerPositioner : MonoBehaviour
 
         PlacePlayer(cutPoint, cuttingSide);
         PlaceMainCamera(cutPoint + Vector3.up * cutHeight, cuttingSide);
-        detailCamerasPivot.rotation = orbit * detailStartRotation;
+        detailCamerasPivot.rotation = orbit * detailStartRotation; 
+        float scale = Mathf.Max(1f, trunk.Radius / detailStartRadius);
+        for (int i = 0; i < detailCameras.Length; i++)
+            detailCameras[i].transform.localPosition = startCameraPositions[i] * scale;
     }
 
     private void PlacePlayer(Vector3 cutPoint, Vector3 side)

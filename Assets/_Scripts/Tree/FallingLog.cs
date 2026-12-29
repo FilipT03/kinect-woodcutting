@@ -1,3 +1,4 @@
+using TemplateScripts;
 using UnityEngine;
 
 public class FallingLog : MonoBehaviour
@@ -5,6 +6,8 @@ public class FallingLog : MonoBehaviour
     private Vector3 hinge, lip, axis;
     private float closeAngle, groundY, height, radius;
     private float angle, speed;
+    [SerializeField] private AudioClip creaking, thump;
+    [SerializeField] private float creakingVolume = 1f, thumpVolume = 1f;
 
     public void Begin(Vector3 hinge, Vector3 lip, Vector3 direction,
                       float closeAngle, float groundY, float height, float radius)
@@ -17,6 +20,7 @@ public class FallingLog : MonoBehaviour
         this.radius = radius;
         axis = Vector3.Cross(Vector3.up, direction);
         speed = 5f;
+        AudioManager.Instance.PlaySound(creaking, creakingVolume);
     }
 
     private void Update()
@@ -36,5 +40,10 @@ public class FallingLog : MonoBehaviour
             if (speed < 10f) enabled = false;
             else speed *= -0.15f;
         }
+    }
+
+    private void OnCollisionEnter(Collision collision)
+    {
+        AudioManager.Instance.PlaySound(thump, thumpVolume);
     }
 }

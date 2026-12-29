@@ -1,3 +1,4 @@
+using TemplateScripts;
 using UnityEngine;
 using UnityEngine.Serialization;
 
@@ -8,12 +9,16 @@ public class AxeSwing : MonoBehaviour
     [SerializeField] private AxeInput mouseInput, kinectInput;
     [SerializeField] private Transform[] edgePoints;
 
+    [Header("Audio")]
+    [SerializeField] private AudioClip choppingSound;
+    [SerializeField] private float choppingVolume = 1f;
+
     [Header("Hit criteria")]
     [SerializeField, Tunable(0.1f)] private float minSpeed = 2f;
     [SerializeField, Tunable(0.05f)] private float minTravel = 0.4f;
     [SerializeField, Tunable(0.1f)] private float neededSpeed = 6f;
     [SerializeField, Tunable(1f)] private float speedDecay = 10f;
-
+    public float NeededSpeed { get => neededSpeed;  set => neededSpeed = value; }
 
     [Header("Depth")]
     [SerializeField] private float baseDepth = 0.05f;
@@ -44,6 +49,7 @@ public class AxeSwing : MonoBehaviour
     private Vector3 heldDirection;
     private float pullNeeded;
     private float returnProgress = 1f;
+    private float lastStrength;
 
     public float ArmLength => input != null ? input.ArmLength : 0.6f;
 
@@ -91,6 +97,11 @@ public class AxeSwing : MonoBehaviour
         previousPose = current;
         previousTime = input.PoseTime;
         hasPrevious = true;
+    }
+
+    public void SetTrunk(Trunk trunk)
+    {
+        this.trunk = trunk;
     }
 
     private void UpdateAxe(Pose current, float deltaTime)
@@ -142,8 +153,12 @@ public class AxeSwing : MonoBehaviour
         HoldAxe(current, contactTime, cuts ? CalculateDepth() : 0f);
         pullNeeded = cuts ? stuckPull : blockedPull;
 
-        if (cuts) 
+        if (cuts)
+        {
+            if (trunk.interactable)
+                AudioManager.Instance.PlaySound(choppingSound, choppingVolume * lastStrength, 0.8f, 1.2f);
             trunk.Cut(heldDirection);
+        }
         return true;
     }
 
@@ -151,6 +166,7 @@ public class AxeSwing : MonoBehaviour
     {
         float strength = Mathf.InverseLerp(minSpeed, neededSpeed, peakSpeed);
         strength = Mathf.Pow(strength, speedCurve);
+        lastStrength = strength;
         float depth = baseDepth * strength * axeSharpness / trunk.hardness;
         return Mathf.Min(depth, bladeDepth);
     }
